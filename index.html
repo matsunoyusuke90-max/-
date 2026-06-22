@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>履修チェッカー</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --ink:#1f2733; --sub:#5b6675;
+    --line:#dde3ea; --accent:#2f6fdb; --accentbg:#eaf1fc;
+    --ok:#0f8a3c; --okbg:#dff5e6; --okline:#0f8a3c;
+    --ng:#c2300f; --ngbg:#ffe3da; --ngline:#c2300f;
+    --warn:#b7791f; --warnbg:#fdf6e3;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans",sans-serif; font-size:18px; line-height:1.6;}
+  .wrap{max-width:1080px; margin:0 auto; padding:24px 18px 80px;}
+  h1{font-size:30px; margin:8px 0 4px;}
+  .lead{color:var(--sub); font-size:17px; margin:0 0 22px;}
+
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:24px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow:0 1px 3px rgba(20,30,50,.05);}
+  .card .lbl{font-size:15px; color:var(--sub); margin-bottom:4px;}
+  .card .val{font-size:34px; font-weight:700; line-height:1.1;}
+  .card .unit{font-size:17px; color:var(--sub); font-weight:500;}
+  .card.verdict{display:flex; flex-direction:column; justify-content:center;}
+  .badge{display:inline-block; padding:6px 14px; border-radius:999px; font-size:22px; font-weight:700;}
+  .badge.ok{background:var(--ok); color:#fff;}
+  .badge.ng{background:var(--ng); color:#fff;}
+
+  section{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-bottom:22px; box-shadow:0 1px 3px rgba(20,30,50,.05);}
+  section h2{font-size:22px; margin:0 0 14px; display:flex; align-items:center; gap:10px;}
+
+  table{width:100%; border-collapse:collapse; font-size:17px;}
+  th,td{padding:10px 12px; text-align:left; border-bottom:1px solid var(--line);}
+  th{font-size:15px; color:var(--sub); font-weight:600; background:#fafbfc;}
+  td.num{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  /* ▼ 達成/未達 を強コントラスト化（塗り＋アイコン＋枠） */
+  .pill{display:inline-block; min-width:84px; text-align:center; padding:5px 12px; border-radius:8px; font-weight:800; font-size:16px; border:2px solid transparent;}
+  .pill.ok{background:var(--okbg); color:var(--ok); border-color:var(--okline);}
+  .pill.ng{background:var(--ngbg); color:var(--ng); border-color:var(--ngline);}
+  tr.row-ok td{background:rgba(15,138,60,.05);}
+  tr.row-ng td{background:rgba(194,48,15,.06);}
+  .note{font-size:14px; color:var(--sub);}
+
+  .qgrid{display:grid; grid-template-columns:repeat(4,1fr); gap:12px;}
+  .qbox{border:1px solid var(--line); border-radius:12px; padding:12px; text-align:center;}
+  .qbox .q{font-size:16px; color:var(--sub);} .qbox .c{font-size:28px; font-weight:700;} .qbox .n{font-size:14px; color:var(--sub);}
+
+  .warnbox{background:var(--warnbg); border:1px solid #ecd9a3; border-radius:10px; padding:12px 14px; font-size:16px; color:#7a5a12; margin-top:8px;}
+  .warnbox.clear{background:var(--okbg); border-color:var(--okline); color:var(--ok);}
+
+  .grp{margin-bottom:18px;}
+  .grp h3{font-size:18px; margin:0 0 8px; color:var(--accent); border-left:5px solid var(--accent); padding-left:10px;}
+  .grp-h{cursor:pointer; user-select:none; display:flex; align-items:center; gap:8px;}
+  .grp-h .caret{display:inline-block; transition:transform .15s; font-size:14px; color:var(--accent);}
+  .grp-h.collapsed .caret{transform:rotate(-90deg);}
+  .grp-h:hover{color:#1748a8;}
+  .grp-h .cnt{color:var(--sub); font-size:15px; font-weight:500;}
+  .course{display:grid; grid-template-columns:34px 1fr auto auto; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:7px; cursor:pointer; transition:.12s;}
+  .course:hover{border-color:var(--accent);}
+  .course.on{background:var(--accentbg); border-color:#bcd3f5;}
+  .course.off{opacity:.6;}
+  .course input.chk{width:22px; height:22px; cursor:pointer;}
+  .cname{font-size:18px; font-weight:600;}
+  .cmeta{font-size:14px; color:var(--sub); margin-top:2px;}
+  .ctag{font-size:14px; color:var(--sub); text-align:right; white-space:nowrap;}
+  .ctag b{font-size:17px; color:var(--ink);}
+  .gtag{display:inline-block; background:#eef1f5; border-radius:6px; padding:1px 7px; font-size:13px; margin-left:6px;}
+  .del{border:none; background:none; color:#b33; font-size:20px; cursor:pointer; padding:0 6px;}
+  .del:hover{color:#e00;}
+  .rowbtns{display:flex; gap:2px; align-items:center;}
+  .edit{border:none; background:none; color:#2f6fdb; font-size:18px; cursor:pointer; padding:0 6px;}
+  .edit:hover{color:#1748a8;}
+  .dup{border:none; background:none; color:#5b6675; font-size:18px; cursor:pointer; padding:0 6px;}
+  .dup:hover{color:#1f2733;}
+  .edited{display:inline-block; background:#fdf6e3; color:#b7791f; border:1px solid #ecd9a3; border-radius:6px; padding:0 6px; font-size:12px; margin-left:6px; vertical-align:middle;}
+  .empty{text-align:center; color:var(--sub); padding:26px 10px; font-size:16px;}
+
+  /* ▼ 編集モーダル */
+  .modal-bg{position:fixed; inset:0; background:rgba(20,30,50,.45); display:none; align-items:flex-start; justify-content:center; z-index:50; overflow:auto; padding:40px 14px;}
+  .modal-bg.show{display:flex;}
+  .modal{background:#fff; border-radius:16px; padding:22px 24px; width:min(640px,100%); box-shadow:0 12px 40px rgba(20,30,50,.3);}
+  .modal h2{font-size:22px; margin:0 0 4px;}
+  .modal .msub{font-size:14px; color:var(--sub); margin:0 0 16px;}
+  .modal .form{margin-bottom:18px;}
+  .modal-actions{display:flex; gap:10px; justify-content:flex-end; align-items:center; flex-wrap:wrap;}
+  .modal-actions .revert{margin-right:auto; border-color:#ecd9a3; color:#b7791f;}
+  .savebtn{background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700;}
+  .savebtn:hover{background:#1748a8; color:#fff;}
+  .reqrow{display:grid; grid-template-columns:1.5fr 86px 2.2fr 34px; gap:8px; align-items:center; margin-bottom:8px;}
+  .reqrow.reqhead{font-size:14px; color:var(--sub); margin-bottom:4px;}
+  .reqrow input.txt{width:100%;}
+  .reqrow .lock{text-align:center; color:var(--sub); font-size:15px;}
+
+  .toolbar{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px;}
+  button{font-size:16px; padding:8px 16px; border:1px solid var(--line); background:#fff; border-radius:9px; cursor:pointer;}
+  button:hover{border-color:var(--accent); color:var(--accent);}
+  .seg{display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden;}
+  .seg button{border:none; border-radius:0; border-left:1px solid var(--line);}
+  .seg button:first-child{border-left:none;}
+  .seg button.active{background:var(--accent); color:#fff;}
+  label.fld{font-size:14px; color:var(--sub); display:flex; flex-direction:column; gap:3px;}
+  input.txt,select{font-size:16px; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff;}
+  .form{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; align-items:end;}
+  .qpick{display:flex; gap:8px; align-items:center;}
+  .qpick label{font-size:15px; display:flex; align-items:center; gap:3px;}
+  .addbtn{background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700;
+    grid-column:1 / -1; justify-self:end; margin-top:6px; padding:10px 26px;}
+  .addbtn:hover{background:#1748a8; color:#fff;}
+  .foot{font-size:14px; color:var(--sub); text-align:center; margin-top:30px;}
+  @media(max-width:680px){ .qgrid{grid-template-columns:repeat(2,1fr);} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎓 履修チェッカー</h1>
+  <p class="lead">科目をON/OFFすると、科目数・合計単位・区分ごとの要件達成をリアルタイム判定します（必要合計<span id="leadTotal">0</span>単位）。まず <b>✎ 要件を編集</b> で自分の課程の修了要件を入力し、<b>＋ 新しく取得する科目を追加</b> から科目を登録してください。各科目の <b>✎</b> から科目名・区分・場所・単位数・開講時期も編集できます。選択状態・追加科目・編集内容はこの端末に自動保存されます。</p>
+
+  <div class="cards">
+    <div class="card"><div class="lbl">履修科目数</div><div class="val"><span id="numCourses">–</span><span class="unit"> 科目</span></div></div>
+    <div class="card"><div class="lbl">合計単位</div><div class="val"><span id="numCredits">–</span><span class="unit"> / <span id="totalMinLabel">0</span></span></div></div>
+    <div class="card verdict"><div class="lbl">修了要件 総合判定</div><div><span id="verdict" class="badge">–</span></div></div>
+  </div>
+
+  <section>
+    <h2 style="justify-content:space-between"><span>📋 区分別 要件の達成状況</span>
+      <button id="reqEditBtn" style="font-size:15px; padding:6px 14px">✎ 要件を編集</button></h2>
+    <table>
+      <thead><tr><th>区分</th><th class="num">現在</th><th class="num">必要</th><th class="num">判定</th><th>条件・メモ</th></tr></thead>
+      <tbody id="reqBody"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>🗓 クォーター別 単位分布</h2>
+    <div class="qgrid" id="qgrid"></div>
+    <div id="conflicts"></div>
+  </section>
+
+  <section>
+    <h2>➕ 新しく取得する科目を追加</h2>
+    <div class="form">
+      <label class="fld">科目名<input class="txt" id="f_name" placeholder="例：データ可視化論"></label>
+      <label class="fld">単位数<input class="txt" id="f_u" type="number" min="0" step="1" value="1" style="width:90px"></label>
+      <label class="fld">区分
+        <select id="f_cat"></select>
+      </label>
+      <label class="fld">区分コード<input class="txt" id="f_gun" placeholder="任意（例：D / A538）" style="width:130px"></label>
+      <label class="fld">曜日
+        <select id="f_day"><option value="">指定なし</option>
+          <option>月</option><option>火</option><option>水</option><option>木</option><option>金</option><option>土</option><option>日</option></select>
+      </label>
+      <label class="fld">時限<input class="txt" id="f_pr" placeholder="例：3-4" style="width:90px"></label>
+      <label class="fld">場所<input class="txt" id="f_place" placeholder="任意"></label>
+      <label class="fld">開講クォーター
+        <div class="qpick">
+          <label><input type="checkbox" class="f_q" value="1">1Q</label>
+          <label><input type="checkbox" class="f_q" value="2">2Q</label>
+          <label><input type="checkbox" class="f_q" value="3">3Q</label>
+          <label><input type="checkbox" class="f_q" value="4">4Q</label>
+        </div>
+      </label>
+      <button class="addbtn" id="addBtn">＋ 追加する</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>✅ 科目リスト</h2>
+    <div class="toolbar">
+      <span style="font-size:15px;color:var(--sub)">並び替え：</span>
+      <div class="seg" id="sortSeg">
+        <button data-sort="sec" class="active">セクション順</button>
+        <button data-sort="q">クォーター順</button>
+        <button data-sort="cat">区分順</button>
+      </div>
+      <button id="resetBtn">選択をリセット</button>
+      <button id="allOn">すべてON</button>
+      <button id="allOff">すべてOFF</button>
+      <label style="font-size:15px; color:var(--sub); display:flex; align-items:center; gap:5px; margin-left:auto; cursor:pointer">
+        <input type="checkbox" id="toggleEdited"> 「編集済」タグを表示</label>
+    </div>
+    <div id="courseList"></div>
+  </section>
+
+  <p class="foot">区分分類・判定は入力した要件に基づく目安です。最終確認は所属課程の履修要項で行ってください。</p>
+</div>
+
+<!-- 編集モーダル -->
+<div class="modal-bg" id="editModal">
+  <div class="modal">
+    <h2>✎ 科目を編集</h2>
+    <p class="msub" id="e_title">―</p>
+    <div class="form">
+      <label class="fld">科目名<input class="txt" id="e_name"></label>
+      <label class="fld">単位数<input class="txt" id="e_u" type="number" min="0" step="1" style="width:90px"></label>
+      <label class="fld">区分（判定）
+        <select id="e_cat"></select>
+      </label>
+      <label class="fld">区分コード<input class="txt" id="e_gun" placeholder="任意（例：D / A538）" style="width:130px"></label>
+      <label class="fld">曜日
+        <select id="e_day"><option value="">指定なし</option>
+          <option>月</option><option>火</option><option>水</option><option>木</option><option>金</option><option>土</option><option>日</option></select>
+      </label>
+      <label class="fld">時限<input class="txt" id="e_pr" placeholder="例：3-4" style="width:90px"></label>
+      <label class="fld">場所<input class="txt" id="e_place" placeholder="任意"></label>
+      <label class="fld">開講クォーター（判定用）
+        <div class="qpick">
+          <label><input type="checkbox" class="e_q" value="1">1Q</label>
+          <label><input type="checkbox" class="e_q" value="2">2Q</label>
+          <label><input type="checkbox" class="e_q" value="3">3Q</label>
+          <label><input type="checkbox" class="e_q" value="4">4Q</label>
+        </div>
+      </label>
+      <label class="fld">開講時期（表示テキスト）<input class="txt" id="e_when" placeholder="例：2Q 木5-6 / 空欄で自動生成"></label>
+    </div>
+    <div class="modal-actions">
+      <button class="revert" id="e_revert">編集をリセット</button>
+      <button id="e_cancel">キャンセル</button>
+      <button class="savebtn" id="e_save">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 修了要件 編集モーダル -->
+<div class="modal-bg" id="reqModal">
+  <div class="modal">
+    <h2>🎯 修了要件を編集</h2>
+    <p class="msub">必要合計単位・各区分の必要単位数・メモ／条件を編集できます。区分の追加・削除も自由にできます（必要単位を0にすると要件判定から外せます）。</p>
+    <label class="fld" style="margin-bottom:16px; display:inline-flex">必要合計単位数
+      <input class="txt" id="r_total" type="number" min="0" step="1" style="width:120px"></label>
+    <div id="reqRows"></div>
+    <button id="r_add" style="margin:6px 0 18px">＋ 区分を追加</button>
+    <div class="modal-actions">
+      <button class="revert" id="r_reset">すべて空に戻す</button>
+      <button id="r_cancel">キャンセル</button>
+      <button class="savebtn" id="r_save">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 既定の修了要件（公開用：白紙テンプレート） =====
+// 「✎ 要件を編集」から自由に区分・必要単位を追加してください。
+// "etc"（その他）は内部的なフォールバック区分のため残しています。
+const REQ_BASE = [
+  {key:"req", label:"必修", min:0, memo:""},
+  {key:"sel", label:"選択", min:0, memo:""},
+  {key:"etc", label:"その他", min:0, memo:"合計単位に算入（必須数なし）"},
+];
+const TOTAL_MIN_BASE = 0;
+
+// ===== 既定の科目リスト（公開用：空） =====
+// プリセット科目はありません。「＋ 新しく取得する科目を追加」から登録してください。
+const BUILTIN = [
+].map((c,i)=>({...c, id:"b"+i}));
+
+const STORE_STATE="rishu_state_v2", STORE_ADD="rishu_added_v2", STORE_SORT="rishu_sort_v2", STORE_EDIT="rishu_edits_v2", STORE_COLLAPSE="rishu_collapse_v2",
+      STORE_SHOWEDITED="rishu_showedited_v2", STORE_REQ="rishu_reqedits_v2", STORE_CUSTOMREQ="rishu_customreq_v2", STORE_TOTAL="rishu_total_v2";
+
+let added = JSON.parse(localStorage.getItem(STORE_ADD)||"[]");
+let state = JSON.parse(localStorage.getItem(STORE_STATE)||"{}");
+let sortMode = localStorage.getItem(STORE_SORT)||"sec";
+let edits = JSON.parse(localStorage.getItem(STORE_EDIT)||"{}");
+let collapsedGroups = new Set(JSON.parse(localStorage.getItem(STORE_COLLAPSE)||"[]"));
+let showEdited = JSON.parse(localStorage.getItem(STORE_SHOWEDITED) ?? "true");
+function collapseKey(title){ return sortMode+"::"+title; }
+function saveCollapse(){ localStorage.setItem(STORE_COLLAPSE, JSON.stringify([...collapsedGroups])); }
+
+// ===== 修了要件（編集可能） =====
+let reqEdits = JSON.parse(localStorage.getItem(STORE_REQ)||"{}");          // {key:{label,min,memo}}
+let customReq = JSON.parse(localStorage.getItem(STORE_CUSTOMREQ)||"[]");   // [{key,label,min,memo}]
+let totalMin = JSON.parse(localStorage.getItem(STORE_TOTAL) ?? String(TOTAL_MIN_BASE));
+function escAttr(s){ return String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function buildREQ(){
+  const base=REQ_BASE.map(r=>{ const e=reqEdits[r.key];
+    return e ? {...r, label:e.label??r.label, min:(e.min??r.min), memo:e.memo??r.memo} : r; });
+  return base.concat(customReq.map(c=>({key:c.key, label:c.label, min:c.min, memo:c.memo})));
+}
+function buildCatLabel(){ const m={}; REQ.forEach(r=>m[r.key]=r.label); return m; }
+let REQ = buildREQ();
+let CAT_LABEL = buildCatLabel();
+function populateCatSelects(){
+  const opts=REQ.map(r=>`<option value="${escAttr(r.key)}">${escAttr(r.label)}</option>`).join("");
+  ["f_cat","e_cat"].forEach(id=>{ const sel=document.getElementById(id); if(!sel) return;
+    const cur=sel.value; sel.innerHTML=opts; if([...sel.options].some(o=>o.value===cur)) sel.value=cur; });
+}
+function refreshReq(){ REQ=buildREQ(); CAT_LABEL=buildCatLabel(); populateCatSelects(); }
+// 区分が消えた科目を「その他」へ寄せる
+function normalizeCats(){
+  const valid=new Set(REQ.map(r=>r.key)); let changed=false;
+  BUILTIN.concat(added).forEach(c=>{ const eff=edits[c.id]?{...c,...edits[c.id]}:c;
+    if(!valid.has(eff.cat)){ edits[c.id]={...(edits[c.id]||{}), cat:"etc"}; changed=true; } });
+  if(changed) saveEdits();
+}
+
+// 旧データ移行：「追加科目」セクションを区分ラベルへ寄せ、タブを廃止
+if(added.some(c=>c.sec==="追加科目")){
+  added.forEach(c=>{ if(c.sec==="追加科目") c.sec=CAT_LABEL[c.cat]||"その他"; });
+  saveAdded();
+}
+
+function allCourses(){
+  return BUILTIN.concat(added).map(c => edits[c.id] ? {...c, ...edits[c.id]} : c);
+}
+function isOn(id){ return id in state ? state[id] : (allCourses().find(c=>c.id===id)?.def ?? false); }
+function saveState(){ localStorage.setItem(STORE_STATE, JSON.stringify(state)); }
+function saveAdded(){ localStorage.setItem(STORE_ADD, JSON.stringify(added)); }
+function saveEdits(){ localStorage.setItem(STORE_EDIT, JSON.stringify(edits)); }
+
+function compute(){
+  const sums={}; REQ.forEach(r=>sums[r.key]=0);
+  let credits=0, count=0; const cf=new Set(), ent=new Set();
+  const q={1:{c:0,n:0},2:{c:0,n:0},3:{c:0,n:0},4:{c:0,n:0}};
+  allCourses().forEach(c=>{
+    if(!isOn(c.id)) return;
+    count++; credits+=c.u; sums[c.cat]=(sums[c.cat]||0)+c.u;
+    if(c.cat==="CF") cf.add(c.gun);
+    if(c.cat==="ent") ent.add(c.gun);
+    (c.q||[]).forEach(qq=>{ if(q[qq]){q[qq].c+=c.u; q[qq].n++;} });
+  });
+  return {sums,credits,count,cf,ent,q};
+}
+function reqStatus(r,res){
+  const cur=res.sums[r.key]||0; let ok=cur>=r.min, extra="";
+  if(r.grp2 && res.cf.size<2){ ok=false; extra=`／${res.cf.size}群のみ`; }
+  if(r.entre){ const a=res.ent.has("GA0M"),b=res.ent.has("GA1M"); if(!(a&&b)){ok=false; extra=`／${a?"":"GA0M不足 "}${b?"":"GA1M不足"}`.trim();} }
+  return {cur,ok,extra};
+}
+
+function render(){
+  const res=compute();
+  numCourses.textContent=res.count; numCredits.textContent=res.credits;
+  if(window.totalMinLabel) totalMinLabel.textContent=totalMin;
+  if(window.leadTotal) leadTotal.textContent=totalMin;
+
+  let allOk=res.credits>=totalMin;
+  const rows=REQ.map(r=>{
+    const st=reqStatus(r,res); if(r.min>0&&!st.ok) allOk=false;
+    const pill = r.min===0 ? `<span class="note">—</span>`
+      : `<span class="pill ${st.ok?'ok':'ng'}">${st.ok?'✓ 達成':'✗ 未達'}</span>`;
+    const rc = r.min===0 ? "" : (st.ok?"row-ok":"row-ng");
+    return `<tr class="${rc}"><td><b>${r.label}</b></td><td class="num">${st.cur}</td>
+      <td class="num">${r.min>0?r.min:'-'}</td><td class="num">${pill}</td>
+      <td class="note">${r.memo}${st.extra?`<span style="color:var(--ng);font-weight:700"> ${st.extra}</span>`:''}</td></tr>`;
+  });
+  const tot=res.credits>=totalMin;
+  rows.push(`<tr class="${tot?'row-ok':'row-ng'}"><td><b>合計</b></td><td class="num"><b>${res.credits}</b></td>
+    <td class="num">${totalMin}</td><td class="num"><span class="pill ${tot?'ok':'ng'}">${tot?'✓ 達成':'✗ 未達'}</span></td>
+    <td class="note">修了に必要な総単位</td></tr>`);
+  reqBody.innerHTML=rows.join("");
+
+  verdict.className="badge "+(allOk?"ok":"ng");
+  verdict.textContent=allOk?"✓ 要件クリア":"✗ 未達あり";
+
+  qgrid.innerHTML=[1,2,3,4].map(i=>`<div class="qbox"><div class="q">${i}Q</div>
+    <div class="c">${res.q[i].c}</div><div class="n">${res.q[i].n}科目（単位）</div></div>`).join("");
+
+  // conflicts
+  const on=allCourses().filter(c=>isOn(c.id)&&c.day&&c.pr&&c.pr.length);
+  const cf=[];
+  for(let a=0;a<on.length;a++)for(let b=a+1;b<on.length;b++){
+    const x=on[a],y=on[b];
+    if((x.q||[]).some(q=>(y.q||[]).includes(q)) && x.day===y.day && x.pr.some(p=>y.pr.includes(p)))
+      cf.push(`${(x.q||[]).join("/")}Q ${x.day}曜：「${x.name}」と「${y.name}」が重複`);
+  }
+  conflicts.innerHTML = cf.length
+    ? `<div class="warnbox"><b>⚠ コマ被りの可能性（${cf.length}件）</b><br>${cf.join("<br>")}</div>`
+    : `<div class="warnbox clear">⏱ 同一Q・曜限の重複は検出されませんでした（曜限が判明している科目のみ判定）。</div>`;
+
+  renderList();
+}
+
+function courseCard(c){
+  const on=isOn(c.id);
+  const delBtn = c.id.startsWith("u") ? `<button class="del" data-del="${c.id}" title="削除">🗑</button>` : ``;
+  const editedTag = (showEdited && edits[c.id]) ? `<span class="edited">編集済</span>` : ``;
+  return `<label class="course ${on?'on':'off'}">
+    <input type="checkbox" class="chk" data-i="${c.id}" ${on?'checked':''}>
+    <div><div class="cname">${c.name}<span class="gtag">${c.gun||'—'}</span>${editedTag}</div>
+      <div class="cmeta">${c.when||'時期未定'}${c.place?'｜'+c.place:''}${c.extra?'｜'+c.extra:''}</div></div>
+    <div class="ctag"><b>${c.u}</b>単位</div>
+    <div class="rowbtns"><button class="edit" data-edit="${c.id}" title="編集">✎</button><button class="dup" data-dup="${c.id}" title="複製">⧉</button>${delBtn}</div></label>`;
+}
+function renderList(){
+  const list=withDupOrder(allCourses());
+  if(!list.length){
+    courseList.innerHTML=`<div class="empty">まだ科目がありません。上の「➕ 新しく取得する科目を追加」から登録してください。</div>`;
+    return;
+  }
+  let groups=[];
+  if(sortMode==="sec"){
+    const secs=[...new Set(list.map(c=>c.sec))];
+    groups=secs.map(s=>({title:s, items:list.filter(c=>c.sec===s)}));
+  }else if(sortMode==="q"){
+    const order=[["1Q",1],["2Q",2],["3Q",3],["4Q",4]];
+    groups=order.map(([t,q])=>({title:t, items:list.filter(c=>(c.q||[]).includes(q))}));
+    const none=list.filter(c=>!c.q||!c.q.length);
+    if(none.length) groups.push({title:"時期未定・通年", items:none});
+  }else{ // cat
+    groups=REQ.map(r=>({title:CAT_LABEL[r.key], items:list.filter(c=>c.cat===r.key)}));
+  }
+  courseList.innerHTML=groups.filter(g=>g.items.length).map(g=>{
+    const collapsed=collapsedGroups.has(collapseKey(g.title));
+    return `<div class="grp">
+      <h3 class="grp-h ${collapsed?'collapsed':''}" data-grp="${encodeURIComponent(g.title)}">
+        <span class="caret">▾</span>${g.title}<span class="cnt">（${g.items.length}）</span></h3>
+      <div class="grp-items"${collapsed?' style="display:none"':''}>${g.items.map(courseCard).join("")}</div>
+    </div>`;
+  }).join("");
+}
+
+// events
+document.addEventListener("change",e=>{
+  if(e.target.classList.contains("chk")){ state[e.target.dataset.i]=e.target.checked; saveState(); render(); }
+});
+document.addEventListener("click",e=>{
+  if(e.target.dataset.del){
+    if(confirm("この追加科目を削除しますか？")){
+      added=added.filter(c=>c.id!==e.target.dataset.del); delete state[e.target.dataset.del];
+      delete edits[e.target.dataset.del]; saveAdded(); saveState(); saveEdits(); render();
+    }
+  }
+  if(e.target.dataset.edit){ e.preventDefault(); openEditModal(e.target.dataset.edit); }
+  if(e.target.dataset.dup){ e.preventDefault(); duplicateCourse(e.target.dataset.dup); }
+});
+
+// 科目を複製（元のセクションを引き継ぎ、元科目の直下に表示）
+function duplicateCourse(id){
+  const c=allCourses().find(x=>x.id===id); if(!c) return;
+  const copy={...c, id:"u"+Date.now(), dupOf:id, def:true};
+  added.push(copy); state[copy.id]=true; saveAdded(); saveState(); render();
+}
+// 各科目の複製を、その元科目の直下に並べ替える
+function withDupOrder(list){
+  const children={};
+  list.forEach(c=>{ if(c.dupOf){ (children[c.dupOf]=children[c.dupOf]||[]).push(c); } });
+  const result=[], placed=new Set();
+  const place=c=>{ if(placed.has(c.id)) return; placed.add(c.id); result.push(c); (children[c.id]||[]).forEach(place); };
+  list.forEach(c=>{ if(!c.dupOf) place(c); });
+  list.forEach(c=>{ if(!placed.has(c.id)) place(c); }); // 元が削除された複製の保険
+  return result;
+}
+
+// 見出しの折り畳み
+courseList.addEventListener("click",e=>{
+  const h=e.target.closest(".grp-h"); if(!h) return;
+  const key=collapseKey(decodeURIComponent(h.dataset.grp));
+  if(collapsedGroups.has(key)) collapsedGroups.delete(key); else collapsedGroups.add(key);
+  saveCollapse(); renderList();
+});
+
+// ===== 編集モーダル =====
+let editingId=null;
+function parsePeriods(raw){
+  raw=raw.trim();
+  if(/^\d+\s*-\s*\d+$/.test(raw)){ const[a,b]=raw.split("-").map(n=>+n.trim()); const pr=[]; for(let p=a;p<=b;p++)pr.push(p); return pr; }
+  if(/^\d+$/.test(raw)) return [+raw];
+  return null;
+}
+function openEditModal(id){
+  const c=allCourses().find(x=>x.id===id); if(!c) return;
+  editingId=id;
+  e_title.textContent=`${c.sec||''}｜${c.name}`;
+  e_name.value=c.name||"";
+  e_u.value=c.u??0;
+  e_cat.value=c.cat||"etc";
+  e_gun.value=c.gun||"";
+  e_day.value=c.day||"";
+  e_pr.value=(c.pr&&c.pr.length)?(c.pr.length>1?`${c.pr[0]}-${c.pr[c.pr.length-1]}`:`${c.pr[0]}`):"";
+  e_place.value=c.place||"";
+  e_when.value=c.when||"";
+  document.querySelectorAll(".e_q").forEach(x=>{ x.checked=(c.q||[]).includes(+x.value); });
+  e_revert.style.display = edits[id] ? "" : "none";
+  editModal.classList.add("show");
+}
+function closeEditModal(){ editModal.classList.remove("show"); editingId=null; }
+
+e_save.onclick=()=>{
+  if(!editingId) return;
+  const name=e_name.value.trim(); if(!name){ alert("科目名を入力してください"); return; }
+  const qs=[...document.querySelectorAll(".e_q:checked")].map(x=>+x.value).sort();
+  const prRaw=e_pr.value.trim(); const pr=parsePeriods(prRaw); const day=e_day.value;
+  let when=e_when.value.trim();
+  if(!when){ when=((qs.length?qs.join("-")+"Q":"")+(day&&prRaw?` ${day}${prRaw}`:(day?` ${day}`:""))).trim(); }
+  edits[editingId]={
+    name, u:parseInt(e_u.value)||0, cat:e_cat.value, gun:e_gun.value.trim(),
+    place:e_place.value.trim(), when, q:qs, day:day||undefined, pr:pr||undefined
+  };
+  saveEdits(); closeEditModal(); render();
+};
+// 判定用クォーターを切り替えたら、表示テキストの頭「○Q」も自動同期（後半の曜限・集中などは保持）
+function syncWhenPrefix(){
+  const qs=[...document.querySelectorAll(".e_q:checked")].map(x=>+x.value).sort();
+  const prefix=qs.length ? qs.join("-")+"Q" : "";
+  const rest=e_when.value.replace(/^\s*\d(?:-\d)?Q\s*/,"").trimStart();
+  e_when.value = prefix ? (rest ? prefix+" "+rest : prefix) : rest;
+}
+document.querySelectorAll(".e_q").forEach(cb=>cb.addEventListener("change",syncWhenPrefix));
+
+e_cancel.onclick=closeEditModal;
+e_revert.onclick=()=>{
+  if(editingId && edits[editingId] && confirm("この科目の編集内容を破棄して元に戻しますか？")){
+    delete edits[editingId]; saveEdits(); closeEditModal(); render();
+  }
+};
+editModal.addEventListener("click",e=>{ if(e.target===editModal) closeEditModal(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&editModal.classList.contains("show")) closeEditModal(); });
+sortSeg.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  sortMode=b.dataset.sort; localStorage.setItem(STORE_SORT,sortMode);
+  [...sortSeg.children].forEach(x=>x.classList.toggle("active",x===b));
+  renderList();
+});
+resetBtn.onclick=()=>{ state={}; saveState(); render(); };
+allOn.onclick=()=>{ allCourses().forEach(c=>state[c.id]=true); saveState(); render(); };
+allOff.onclick=()=>{ allCourses().forEach(c=>state[c.id]=false); saveState(); render(); };
+
+addBtn.onclick=()=>{
+  const name=f_name.value.trim(); if(!name){ alert("科目名を入力してください"); return; }
+  const u=parseInt(f_u.value)||0;
+  const qs=[...document.querySelectorAll(".f_q:checked")].map(x=>+x.value).sort();
+  let pr=null; const prRaw=f_pr.value.trim();
+  if(/^\d+\s*-\s*\d+$/.test(prRaw)){ const[a,b]=prRaw.split("-").map(n=>+n.trim()); pr=[]; for(let p=a;p<=b;p++)pr.push(p); }
+  else if(/^\d+$/.test(prRaw)) pr=[+prRaw];
+  const day=f_day.value;
+  const whenStr=(qs.length?qs.join("-")+"Q":"")+(day&&prRaw?` ${day}${prRaw}`:(day?` ${day}`:""));
+  const c={ id:"u"+Date.now(), sec:CAT_LABEL[f_cat.value]||"その他", name, u, gun:f_gun.value.trim(),
+            cat:f_cat.value, place:f_place.value.trim(), when:whenStr.trim(), q:qs, day:day||undefined, pr:pr||undefined, def:true };
+  added.push(c); state[c.id]=true; saveAdded(); saveState();
+  f_name.value=""; f_gun.value=""; f_pr.value=""; f_place.value=""; f_u.value=1;
+  document.querySelectorAll(".f_q:checked").forEach(x=>x.checked=false);
+  render();
+  alert(`「${name}」を追加しました（${CAT_LABEL[c.cat]} / ${u}単位）`);
+};
+
+// ===== 修了要件 編集モーダル =====
+let workingReq=[];
+function renderReqRows(){
+  reqRows.innerHTML = `<div class="reqrow reqhead"><div>区分名</div><div>必要単位</div><div>メモ・条件</div><div></div></div>`
+    + workingReq.map((r,i)=>`<div class="reqrow">
+        <input class="txt rq-label" data-i="${i}" value="${escAttr(r.label)}">
+        <input class="txt rq-min" data-i="${i}" type="number" min="0" step="1" value="${r.min}">
+        <input class="txt rq-memo" data-i="${i}" value="${escAttr(r.memo||'')}">
+        ${r.custom?`<button class="del rq-del" data-i="${i}" title="この区分を削除">🗑</button>`:`<span class="lock" title="既定区分（削除不可）">🔒</span>`}
+      </div>`).join("");
+}
+function readReqRows(){
+  document.querySelectorAll(".rq-label").forEach(el=>{ workingReq[+el.dataset.i].label=el.value.trim(); });
+  document.querySelectorAll(".rq-min").forEach(el=>{ workingReq[+el.dataset.i].min=parseInt(el.value)||0; });
+  document.querySelectorAll(".rq-memo").forEach(el=>{ workingReq[+el.dataset.i].memo=el.value.trim(); });
+}
+function openReqModal(){
+  r_total.value=totalMin;
+  workingReq=REQ.map(r=>({key:r.key, label:r.label, min:r.min, memo:r.memo||"", grp2:r.grp2, entre:r.entre, custom:!REQ_BASE.some(b=>b.key===r.key)}));
+  renderReqRows();
+  reqModal.classList.add("show");
+}
+function closeReqModal(){ reqModal.classList.remove("show"); }
+reqEditBtn.onclick=openReqModal;
+r_add.onclick=()=>{ readReqRows(); workingReq.push({key:"x"+Date.now()+"_"+workingReq.length, label:"新しい区分", min:1, memo:"", custom:true}); renderReqRows(); };
+reqRows.addEventListener("click",e=>{ const b=e.target.closest(".rq-del"); if(!b) return; readReqRows(); workingReq.splice(+b.dataset.i,1); renderReqRows(); });
+r_cancel.onclick=closeReqModal;
+r_save.onclick=()=>{
+  readReqRows();
+  totalMin=parseInt(r_total.value)||0;
+  reqEdits={}; customReq=[];
+  workingReq.forEach(r=>{
+    if(r.custom){ customReq.push({key:r.key, label:r.label||r.key, min:r.min, memo:r.memo}); }
+    else { reqEdits[r.key]={label:r.label, min:r.min, memo:r.memo}; }
+  });
+  localStorage.setItem(STORE_REQ,JSON.stringify(reqEdits));
+  localStorage.setItem(STORE_CUSTOMREQ,JSON.stringify(customReq));
+  localStorage.setItem(STORE_TOTAL,JSON.stringify(totalMin));
+  refreshReq(); normalizeCats(); closeReqModal(); render();
+};
+r_reset.onclick=()=>{
+  if(!confirm("修了要件をすべて既定（空）に戻しますか？")) return;
+  reqEdits={}; customReq=[]; totalMin=TOTAL_MIN_BASE;
+  localStorage.removeItem(STORE_REQ); localStorage.removeItem(STORE_CUSTOMREQ); localStorage.removeItem(STORE_TOTAL);
+  refreshReq(); normalizeCats(); closeReqModal(); render();
+};
+reqModal.addEventListener("click",e=>{ if(e.target===reqModal) closeReqModal(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&reqModal.classList.contains("show")) closeReqModal(); });
+
+// 「編集済」タグの表示トグル
+toggleEdited.checked=showEdited;
+toggleEdited.onchange=()=>{ showEdited=toggleEdited.checked; localStorage.setItem(STORE_SHOWEDITED,JSON.stringify(showEdited)); renderList(); };
+
+// init sort button active state
+[...sortSeg.children].forEach(b=>b.classList.toggle("active",b.dataset.sort===sortMode));
+populateCatSelects();
+render();
+</script>
+</body>
+</html>
